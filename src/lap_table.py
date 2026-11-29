@@ -4,10 +4,10 @@ from track_status import add_track_status_flags
 STINT_COLUMNS = ["driver_number", "stint_number", "lap_start", "lap_end","compound", "tyre_age_at_start"]
 
 #Return the clean laps of one session, with compound and tyre age
-def build_lap_table(session_key, max_ratio = 1.07):
-    laps = get("laps", session_key = session_key)
-    stints = get("stints", session_key = session_key)
-    rc = get("race_control", session_key=session_key)
+def build_lap_table(session_key, max_ratio = 1.07, use_cache = True):
+    laps = get("laps", use_cache = use_cache, session_key = session_key)
+    stints = get("stints", use_cache = use_cache, session_key = session_key)
+    rc = get("race_control", use_cache = use_cache, session_key = session_key)
 
     if len(laps) == 0 or len(stints) == 0:
         return None
