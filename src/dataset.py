@@ -9,11 +9,18 @@ MIN_LONG_RUN_LAPS = 5
 MIN_DRIVERS_PER_SESSION = 8
 MIN_RACE_LAPS = 10
 
+
+#sessions of the season that have already finished (skips future ones)
+def finished_sessions(year, session_name):
+    sessions = get("sessions", year = year, session_name = session_name)
+    end = pd.to_datetime(sessions["date_end"], format = "ISO8601", utc = True)
+    return sessions[end < pd.Timestamp.now(tz = "UTC")]
+
 #clean laps of every FP2 and race of the season in that year (notebook 04)
 def load_laps(year):
     tables = []
     for session_name in ["Practice 2", "Race"]:
-        sessions = get("sessions", year = year, session_name = session_name)
+        sessions = finished_sessions(year, session_name)
         for _, s in sessions.iterrows():
             t = build_lap_table(s["session_key"])
             if t is not None and len(t) > 0:
@@ -56,7 +63,7 @@ def fp2_pace(fp2_laps, fuel, deg):
     lr = lr[drivers >= MIN_DRIVERS_PER_SESSION].copy()
 
     # fuel and tyre correction
-    lr["laps_into_stint"] = lr["lap_number"] - lr.groupby(stint)["lap_number"].transform("min") #laps in the stint will start from 1
+    lr["laps_into_stint"] = lr["lap_number"] - lr.groupby(stint)["lap_number"].transform("min") #laps in the stint will start from 0
     lr["corrected"] = lr["lap_duration"] - fuel * lr["laps_into_stint"] - deg * lr["tyre_age"] #corrected lap time 
 
     pace = lr.groupby(["location", "driver_number"]).agg(
@@ -94,7 +101,7 @@ def race_target(race_laps, fuel, deg):
 def quali_positions(year):
 
     rows = []
-    for _, s in get("sessions", year=year, session_name="Qualifying").iterrows():
+    for _, s in finished_sessions(year, "Qualifying").iterrows():
         res = get("session_result", session_key=s["session_key"])
         if len(res) > 0:
             res = res[["driver_number", "position"]].copy()
@@ -109,7 +116,7 @@ def build_dataset(year):
     fp2_laps = laps[laps["session_name"] == "Practice 2"]
     race_laps = laps[laps["session_name"] == "Race"]
 
-    fuel, deg = season_correction(laps)
+    fuel, deg = season_correction(race_laps)
 
     data = fp2_pace(fp2_laps, fuel, deg).merge(race_target(race_laps, fuel, deg), on = ["location", "driver_number"])
     data = data.merge(quali_positions(year), on = ["location", "driver_number"], how = "left") #how = "left" in order to prevent losing drivers who don't have a pace in quali
