@@ -62,9 +62,8 @@ def get(endpoint, use_cache=True, **params):
     else:
         data = _request(endpoint, params)
         # Never cache an empty answer: the session may simply not have happened yet.
-        if data:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(json.dumps(data))
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data))
  
     return pd.DataFrame(data)
  
