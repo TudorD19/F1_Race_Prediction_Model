@@ -71,6 +71,14 @@ def live_quali_positions(year, location, use_cache = False):
     return res
 
 
+#Add the driver's name, team and team colour
+def add_driver_info(pace, year, location, use_cache = False):
+    key = find_session(year, location, "Practice 2")
+    drivers = get("drivers", use_cache = use_cache, session_key = key)
+    drivers = drivers[["driver_number", "name_acronym", "team_name", "team_colour"]]
+    return pace.merge(drivers, on = "driver_number", how = "left")
+
+
 #Turn the predicted gaps into a ranking and save it as a CSV
 def rank_and_save(pace, model_name, year, location):
     pace = pace.sort_values("predicted_gap_pct").reset_index(drop = True)
@@ -88,7 +96,8 @@ def predict_after_fp2(year, location, use_cache = False):
     pace = live_fp2_pace(year, location, bundle["fuel"], bundle["deg"], use_cache)
     pace["predicted_gap_pct"] = bundle["model"].predict(pace[bundle["features"]])
     cols = ["driver_number", "n_laps", "fp2_gap_pct", "predicted_gap_pct"]
-    return rank_and_save(pace[cols], "after_fp2", year, location)
+    pace = add_driver_info(pace[cols], year, location, use_cache)
+    return rank_and_save(pace, "after_fp2", year, location)
 
 
 #Prediction from FP2 + qualifying
@@ -109,4 +118,5 @@ def predict_after_quali(year, location, use_cache = False):
         pace.loc[~has_fp2, "predicted_gap_pct"] = fallback["model"].predict(pace.loc[~has_fp2, fallback["features"]])
 
     cols = ["driver_number", "n_laps", "fp2_gap_pct", "quali_pos", "predicted_gap_pct", "source"]
-    return rank_and_save(pace[cols], "after_quali", year, location)
+    pace = add_driver_info(pace[cols], year, location, use_cache)
+    return rank_and_save(pace, "after_quali", year, location)
