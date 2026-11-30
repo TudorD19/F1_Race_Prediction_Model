@@ -13,6 +13,7 @@ PRED_DIR = ROOT / "data" / "predictions"
 FEATURE_SETS = {
     "after_fp2": ["fp2_gap_pct"],
     "after_quali": ["fp2_gap_pct", "quali_pos"],
+    "quali_only": ["quali_pos"],
 }
 
 #Train one Ridge per feature set on the season dataset and save it with everything needed to predict 
@@ -93,10 +94,19 @@ def predict_after_fp2(year, location, use_cache = False):
 #Prediction from FP2 + qualifying
 def predict_after_quali(year, location, use_cache = False):
     bundle = load_model("after_quali")
-    pace = live_fp2_pace(year, location, bundle["fuel"], bundle["deg"], use_cache)
-    pace = pace.merge(live_quali_positions(year, location, use_cache), on = "driver_number", how = "left")
-    pace["quali_pos"] = pace["quali_pos"].fillna(20)
-    pace["predicted_gap_pct"] = bundle["model"].predict(pace[bundle["features"]])
-    cols = ["driver_number", "n_laps", "fp2_gap_pct", "quali_pos", "predicted_gap_pct"]
-    return rank_and_save(pace[cols], "after_quali", year, location)
+    fallback = load_model("quali_only")
 
+    pace = live_fp2_pace(year, location, bundle["fuel"], bundle["deg"], use_cache)
+    quali = live_quali_positions(year, location, use_cache)
+
+    pace = quali.merge(pace, on = "driver_number", how = "left")
+    has_fp2 = pace["fp2_gap_pct"].notna()
+    pace["source"] = "model"
+    pace.loc[~has_fp2, "source"] = "quali_fallback"
+    
+    pace.loc[has_fp2, "predicted_gap_pct"] = bundle["model"].predict(pace.loc[has_fp2, bundle["features"]])
+    if(~has_fp2).any():
+        pace.loc(~has_fp2, "predicted_gap_pct") = bundle["model"].predict(pace.loc[~has_fp2, bundle["features"]])
+
+    cols = ["driver_number", "n_laps", "fp2_gap_pct", "quali_pos", "predicted_gap_pct", "source"]
+    return rank_and_save(pace[cols], "after_quali", year, location)
