@@ -45,7 +45,7 @@ def load_model(name):
 #Finds the session_key of one session of one weekend
 def find_session(year, location, session_name):
     sessions = get("sessions", year = year, session_name = session_name)
-    s = sessions[sessions["location"] == "location"]
+    s = sessions[sessions["location"] == location]
     if len(s) == 0:
         raise ValueError(f"No {session_name} found for {location} {year}")
     return s.iloc[0]["session_key"]
@@ -75,7 +75,7 @@ def rank_and_save(pace, model_name, year, location):
     pace = pace.sort_values("predicted_gap_pct").reset_index(drop = True)
     pace["predicted_rank"] = pace.index + 1
     PRED_DIR.mkdir(parents = True, exist_ok = True)
-    out = PRED_DIR / "f{year}_{location.replace(' ', '_')}_{model_name}.csv"
+    out = PRED_DIR / f"{year}_{location.replace(' ', '_')}_{model_name}.csv"
     pace.to_csv(out, index = False)
     print("saved", out)
     return pace
