@@ -105,8 +105,8 @@ def predict_after_quali(year, location, use_cache = False):
     pace.loc[~has_fp2, "source"] = "quali_fallback"
     
     pace.loc[has_fp2, "predicted_gap_pct"] = bundle["model"].predict(pace.loc[has_fp2, bundle["features"]])
-    if(~has_fp2).any():
-        pace.loc(~has_fp2, "predicted_gap_pct") = bundle["model"].predict(pace.loc[~has_fp2, bundle["features"]])
+    if (~has_fp2).any():
+        pace.loc[~has_fp2, "predicted_gap_pct"] = fallback["model"].predict(pace.loc[~has_fp2, fallback["features"]])
 
     cols = ["driver_number", "n_laps", "fp2_gap_pct", "quali_pos", "predicted_gap_pct", "source"]
     return rank_and_save(pace[cols], "after_quali", year, location)
