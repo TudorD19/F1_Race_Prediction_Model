@@ -61,8 +61,8 @@ def about():
         fp2_gap = float(request.form["fp2_gap_pct"])
         quali_pos = int(request.form["quali_pos"])
         bundle = model_io.load_model("after_quali")
-        X = pd.DataFrame([["fp2_gap", "quali_pos"]], columns = bundle["features"])
-        result = float(bundle["features"].predict(X)[0])
+        X = pd.DataFrame([[fp2_gap, quali_pos]], columns = bundle["features"])
+        result = float(bundle["model"].predict(X)[0])
     return render_template("about.html", ex=EXAMPLE_STEPS, per_race=PER_RACE, summary=site_data.summary(PER_RACE),
                            final=site_data.final_model("after_quali"), rules=site_data.dataset_rules(),
                            points=site_data.all_test_points(RACES), all_years_rho=ALL_YEARS_RHO,
