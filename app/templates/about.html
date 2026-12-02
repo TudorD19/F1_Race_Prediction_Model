@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}About the model{% endblock %}
+{% block main_class %}wrap page about{% endblock %}
+{% set m = summary["FP2 + quali"] %}{% set q = summary["Quali order"] %}{% set f = summary["FP2 only"] %}
+{% block content %}
+<h1 class="page-title">About the model.</h1>
+<p class="page-lead wide">On Friday, teams rarely show their real speed. They run different fuel loads, test parts and hide pace from their rivals.
+  This project tries to read through that: it takes the long runs from second practice, removes the effect of fuel and tyre wear,
+  and predicts how fast every driver will really be in the race. The prediction is checked against the qualifying order,
+  the simplest guess anyone could make.</p>
+
+<div class="concepts">
+  <section class="concept">
+    <h2>Data</h2>
+    <div><p>Lap times, tyre stints and race control messages come from the OpenF1 API. The model uses the 2026 season only: the new regulations
+      changed the cars and the tyres, and adding the 2023 to 2025 seasons made the predictions worse in testing
+      (mean ρ {{ "%.3f"|format(all_years_rho) }} instead of {{ "%.3f"|format(m.rho) }}). That leaves {{ final.n_weekends }} weekends with a dry second practice and a race,
+      {{ final.n_rows }} driver results in total.</p></div>
+  </section>
+  <section class="concept">
+    <h2>Cleaning the laps</h2>
+    <div><p>Only laps that show real pace are kept. Out-laps, in-laps, laps with no time, laps under yellow flags, Safety Car or red flag,
+      deleted laps and laps on wet tyres are removed, then every lap more than 7% slower than the best lap of its stint.
+      For {{ ex.full_name.title() }} at {{ ex.location }}, {{ ex.raw_laps }} laps became {{ ex.clean_laps }}.</p></div>
+  </section>
+  <section class="concept">
+    <h2>Long runs</h2>
+    <div><p>A long run is a stint of at least {{ rules.min_long_run_laps }} clean laps. This is where teams practise for the race instead of chasing one fast lap,
+      so it is the closest thing to race pace on a Friday. A weekend is used only if at least {{ rules.min_drivers }} drivers did a long run.</p></div>
+  </section>
+  <section class="concept">
+    <h2>Fuel and tyre correction</h2>
+    <div><p>A car gets faster as it burns fuel and slower as its tyres wear. Both effects are learned with a linear regression on the 2026 race laps,
+      one race at a time, and the season median is kept. Every practice lap is then corrected:</p>
+      <pre class="formula">corrected lap = lap time {{ "+" if final.fuel < 0 else "−" }} {{ "%.3f"|format(final.fuel|abs) }} × laps into stint − {{ "%.3f"|format(final.deg) }} × tyre age</pre></div>
+  </section>
+  <section class="concept">
+    <h2>Features and target</h2>
+    <div><p>The median corrected lap is a driver's Friday pace. It becomes a gap in percent to the fastest driver of the session, so that short and long tracks can be mixed.
+      The target is the same thing for the race: each driver's race pace as a gap in percent to the fastest driver on Sunday.
+      The second input is the grid position from qualifying.</p></div>
+  </section>
+  <section class="concept">
+    <h2>Ridge regression</h2>
+    <div><p>A linear model with a small penalty on large coefficients (α = {{ "%.0f"|format(final.alpha) }}), which keeps it stable with few data points
+      and two inputs that are related to each other. Trained on every 2026 race, it is:</p>
+      <pre class="formula">race gap % = {{ "%.3f"|format(final.coef[0]) }} × Friday gap % + {{ "%.3f"|format(final.coef[1]) }} × grid position {{ "−" if final.intercept < 0 else "+" }} {{ "%.3f"|format(final.intercept|abs) }}</pre>
+      <p>Drivers with no long run on Friday are predicted from the grid position alone. On Friday, before qualifying, a second model uses only the Friday gap.</p></div>
+  </section>
+  <section class="concept">
+    <h2>Walk-forward validation</h2>
+    <div><p>Each race is predicted only from the races before it, the same way the final Grand Prix is predicted. The first three races are used only for training,
+      which leaves {{ per_race|length }} test races. Two scores are used: Spearman ρ, how close the predicted order is to the real order (1 is a perfect match),
+      and the mean absolute error of the race gap in percent.</p></div>
+  </section>
+</div>
+
+<section class="results">
+  <h2 class="section-title">Results.</h2>
+  <p class="section-lead">Mean over the {{ per_race|length }} test races.</p>
+
+  <div class="grid-3">
+    {% for name, label, colour, s in [("FP2 + quali", "Friday gap + grid position", "#2997ff", m), ("Quali order", "Qualifying order", "#ffd60a", q), ("FP2 only", "Friday gap only", "#bf5af2", f)] %}
+    <div class="card result {{ 'best' if loop.first }}">
+      <p class="result-name"><i class="dot" style="background:{{ colour }}"></i>{{ label }}</p>
+      <strong class="num">{{ "%.3f"|format(s.rho) }}</strong>
+      <span class="muted small">Spearman ρ</span>
+      <div class="result-foot">
+        <div><span>Mean error</span><b class="num">{{ "%.2f"|format(s.mae) }}%</b></div>
+        <div class="right"><span>Better order than the grid</span><b class="num">{{ "baseline" if name == "Quali order" else s.beats_quali ~ " of " ~ per_race|length ~ " races" }}</b></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="card chart-card">
+    <div class="chart-head">
+      <h3>Score on every test race</h3>
+      <div class="legend">
+        <span><i class="dot" style="background:#2997ff"></i>Friday gap + grid</span>
+        <span><i class="dot" style="background:#ffd60a"></i>Qualifying order</span>
+        <span><i class="dot" style="background:#bf5af2"></i>Friday gap only</span>
+      </div>
+    </div>
+    <div id="rho-chart" class="chart"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card chart-card">
+      <h3>Predicted against real race gap</h3>
+      <p class="muted small">One dot per driver and race. Dots on the dashed line were predicted exactly.</p>
+      <div id="gap-chart" class="chart square"></div>
+    </div>
+    <div class="stack">
+      <div class="card" id="test">
+        <h3>Test a prediction</h3>
+        <p class="muted small">Enter a Friday gap and a grid position. The final model above turns them into a predicted race gap.</p>
+        <form method="post" action="{{ url_for('about') }}#test">
+          <div class="inputs">
+            <label>Friday gap (%)<input type="number" step="0.01" min="0" max="10" name="fp2_gap_pct" value="{{ fp2_gap }}" required></label>
+            <label>Grid position<input type="number" min="1" max="22" name="quali_pos" value="{{ quali_pos }}" required></label>
+          </div>
+          <button class="pill-btn blue" type="submit">Predict</button>
+        </form>
+        <div class="test-out">
+          <span class="muted small">Predicted race gap</span>
+          <strong class="num">{{ "%.2f%%"|format(result) if result is not none else "—" }}</strong>
+          <span class="muted small">behind the fastest driver.</span>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Limits</h3>
+        <ul class="limits">
+          <li>Only {{ per_race|length }} test races, so the mean scores are still uncertain.</li>
+          <li>One fuel and one tyre number for every track, although some tracks wear tyres much more than others.</li>
+          <li>The model predicts pace, not finishing position: crashes, strategy and penalties are outside it.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const SERIES = [["FP2 + quali", "#2997ff", 1], ["Quali order", "#ffd60a", .8], ["FP2 only", "#bf5af2", .8]];
+  const NAMES = { "FP2 + quali": "Friday gap + grid", "Quali order": "Qualifying order", "FP2 only": "Friday gap only" };
+  const perRace = {{ per_race|tojson }}, races = perRace.map(r => r.location);
+  Plotly.newPlot("rho-chart", SERIES.map(([k, c, o]) => ({
+    x: races, y: perRace.map(r => r[k]), type: "scatter", mode: "lines+markers", opacity: o,
+    line: { color: c, width: 2.5 }, marker: { size: 8, color: "#141416", line: { color: c, width: 2 } },
+    hovertemplate: "%{x}<br>" + NAMES[k] + ": %{y:.3f}<extra></extra>" })),
+    layout({ margin: { l: 40, r: 8, t: 8, b: 64 }, xaxis: { tickangle: -35 }, yaxis: { range: [0.55, 1.0], dtick: 0.1 } }), PLOT_CONFIG);
+
+  const pts = {{ points|tojson }};
+  const hi = Math.ceil(Math.max(...pts.map(p => Math.max(p.real, p.predicted))));
+  Plotly.newPlot("gap-chart", [
+    { x: [0, hi], y: [0, hi], mode: "lines", line: { color: "#6e6e73", dash: "dash", width: 1.5 }, hoverinfo: "skip" },
+    { x: pts.map(p => p.real), y: pts.map(p => p.predicted), mode: "markers", text: pts.map(p => p.driver + ", " + p.location),
+      marker: { size: 7, color: "#2997ff", opacity: .7 },
+      hovertemplate: "%{text}<br>Real %{x:.2f}%, predicted %{y:.2f}%<extra></extra>" },
+  ], layout({ margin: { l: 48, r: 8, t: 8, b: 48 },
+    xaxis: { title: { text: "Real race gap (%)" }, range: [0, hi], dtick: 1 },
+    yaxis: { title: { text: "Predicted race gap (%)" }, range: [0, hi], dtick: 1 } }), PLOT_CONFIG);
+</script>
+{% endblock %}

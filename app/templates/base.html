@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Home{% endblock %} | F1 Race Prediction Model</title>
+  <meta name="description" content="Predicting Formula 1 race pace from Friday practice long runs.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js" charset="utf-8"></script>
+  <script>
+    // Shared look for every Plotly chart: transparent, thin grid lines, grey labels
+    const FONT = '-apple-system, BlinkMacSystemFont, "SF Pro Text", Inter, "Helvetica Neue", Arial, sans-serif';
+    const AXIS = { gridcolor: "rgba(255,255,255,.07)", zeroline: false, linecolor: "rgba(0,0,0,0)",
+                   tickfont: { color: "#6e6e73", size: 12 }, title: { font: { color: "#86868b", size: 12 } } };
+    const BASE_LAYOUT = {
+      paper_bgcolor: "rgba(0,0,0,0)", plot_bgcolor: "rgba(0,0,0,0)",
+      font: { family: FONT, color: "#a1a1a6", size: 12 },
+      margin: { l: 56, r: 12, t: 8, b: 56 }, showlegend: false,
+      hoverlabel: { bgcolor: "#1d1d20", bordercolor: "#1d1d20", font: { family: FONT, color: "#f5f5f7" } },
+    };
+    const PLOT_CONFIG = { displayModeBar: false, responsive: true };
+    function layout(extra) {
+      extra = extra || {};
+      const axis = a => Object.assign({}, AXIS, a, { title: Object.assign({}, AXIS.title, (a || {}).title) });
+      return Object.assign({}, BASE_LAYOUT, extra, { xaxis: axis(extra.xaxis), yaxis: axis(extra.yaxis) });
+    }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="logo" href="{{ url_for('index') }}"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span><span class="logo-text">F1 Race Prediction</span></a>
+      <nav class="nav" aria-label="Main">
+        {% for endpoint, label in [("index", "Home"), ("predict", "Predict races"), ("about", "About the model")] %}
+        <a href="{{ url_for(endpoint) }}" {{ 'aria-current=page' if request.endpoint == endpoint }}>{{ label }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+  </header>
+
+  <main class="{% block main_class %}{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">F1 Race Prediction Model. Data from the OpenF1 API. Not associated with Formula 1.</footer>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

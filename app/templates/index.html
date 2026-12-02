@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block main_class %}home{% endblock %}
+{% block content %}
+<section class="hero">
+  <span class="mark mark-big" aria-hidden="true"><i></i><i></i><i></i></span>
+  <p class="eyebrow">2026 season</p>
+  <h1>F1 Race Prediction Model</h1>
+  <p class="hero-lead">Predicts every driver's race pace from Friday practice, before the lights go out.</p>
+  <div class="hero-actions">
+    <a class="pill-btn" href="{{ url_for('predict') }}">Predict races</a>
+    <a class="link" href="{{ url_for('about') }}">About the model ›</a>
+  </div>
+</section>
+
+<section class="wrap home-cards">
+  <div class="grid-3">
+    <div class="card big-stat"><strong class="num">{{ "%.3f"|format(summary["FP2 + quali"].rho) }}</strong><span>Mean Spearman ρ over {{ n_tests }} test races</span></div>
+    <div class="card big-stat"><strong class="num">{{ final.n_weekends }}</strong><span>2026 race weekends</span></div>
+    <div class="card big-stat"><strong class="num">{{ final.n_rows }}</strong><span>Driver results</span></div>
+  </div>
+
+  <a class="card final-card" href="{{ url_for('predict') }}">
+    <div class="final-head">
+      <div><p class="eyebrow small">Final Grand Prix</p><h2>{{ final_gp }}</h2></div>
+      <span class="link">See full prediction ›</span>
+    </div>
+    {% if podium %}
+    <div class="podium">
+      {% for d in podium %}
+      <div class="podium-item">
+        <span class="podium-pos">{{ loop.index }}</span>
+        <span class="team-bar" style="background:#{{ d.team_colour }}"></span>
+        <span><strong>{{ d.name_acronym }}</strong><small>{{ d.team_name }}</small></span>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <p class="muted" style="margin:24px 0 0">The first prediction is published on Friday 4 December, after second practice.</p>
+    {% endif %}
+  </a>
+</section>
+{% endblock %}

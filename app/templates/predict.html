@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Predict races{% endblock %}
+{% block main_class %}wrap narrow page{% endblock %}
+{% block content %}
+<h1 class="page-title">Predict races.</h1>
+<p class="page-lead">Pick a race to see the predicted race pace of every driver.</p>
+
+<div class="selectors">
+  <nav class="pills" aria-label="Race">
+    {% for r in choices %}
+    <a href="{{ url_for('predict', race=r) }}" {{ 'aria-current=true' if r == location }}>{{ r }}</a>
+    {% endfor %}
+  </nav>
+  {% if final %}
+  <nav class="phases" aria-label="Prediction">
+    <a href="{{ url_for('predict', race=final_gp, day='fri') }}" {{ 'aria-current=true' if final.day == 'fri' }}>Friday prediction</a>
+    <a href="{{ url_for('predict', race=final_gp, day='sat') }}" {{ 'aria-current=true' if final.day == 'sat' }}>Saturday prediction</a>
+  </nav>
+  {% endif %}
+</div>
+
+{% if final %}
+  {% set rows = final.rows %}
+  {% set side = "Grid" if final.day == "sat" else "" %}
+{% else %}
+  {% set rows = race.rows %}
+  {% set side = "Real" %}
+{% endif %}
+
+{% if rows %}
+{% set worst = rows|map(attribute='predicted_gap_pct')|max %}
+<div class="card table-card">
+  <div class="trow thead"><span></span><span>Driver</span><span>Gap<span class="wide-only"> to the fastest</span></span><span class="right">{{ side }}</span></div>
+  {% for r in rows %}
+  <div class="trow">
+    <span class="pos num">{{ r.predicted_rank }}</span>
+    <span class="driver">
+      <i class="dot" style="background:#{{ r.team_colour }}"></i>
+      <strong>{{ r.name_acronym }}</strong>
+      <small>{{ r.team_name }}</small>
+      {% if r.source == 'quali_fallback' %}<em class="chip">from qualifying</em>{% endif %}
+    </span>
+    <span class="bar" title="+{{ '%.2f'|format(r.predicted_gap_pct) }}%"><span style="width: {{ [1.5, (100 * [r.predicted_gap_pct, 0]|max / worst) if worst > 0 else 0]|max }}%; background:#{{ r.team_colour }}"></span></span>
+    <span class="right num">{% if side == "Real" %}P{{ r.actual_rank }}{% elif side == "Grid" %}P{{ r.quali_pos|int }}{% endif %}</span>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card waiting">
+  {% if final.day == "fri" %}<h3>Published on Friday 4 December</h3><p>About 30 minutes after second practice ends at 16:00 Romanian time.</p>
+  {% else %}<h3>Published on Saturday 5 December</h3><p>About 30 minutes after qualifying ends at 17:00 Romanian time.</p>{% endif %}
+</div>
+{% endif %}
+
+{% if final %}
+  {% set k = (rows or [])|selectattr('source', 'equalto', 'quali_fallback')|list|length %}
+  {% set stats = [
+    ("Model", "Second practice and grid position" if final.day == "sat" else "Second practice only"),
+    ("Trained on", final.model.n_weekends ~ " races, " ~ final.model.n_rows ~ " driver results"),
+    ("Predicted from qualifying only", k ~ (" driver" if k == 1 else " drivers") ~ " with no long run"),
+    ("Real result", "Added after the race on Sunday 6 December"),
+  ] %}
+{% else %}
+  {% set stats = [
+    ("Spearman ρ, predicted order", "%.3f"|format(race.rho)),
+    ("Spearman ρ, qualifying order", "%.3f"|format(race.rho_quali)),
+    ("Mean absolute error of the race gap", "%.2f%%"|format(race.mae)),
+    ("Drivers in the exact position", race.exact ~ " of " ~ rows|length),
+    ("Drivers within two positions", race.within_2 ~ " of " ~ rows|length),
+    ("Trained on", "the " ~ race.n_train ~ " races before it"),
+  ] %}
+{% endif %}
+<div class="stat-grid {{ 'two' if stats|length == 4 }}">
+  {% for k, v in stats %}
+  <div class="card stat"><span>{{ k }}</span><strong class="num {{ 'long' if v|length > 14 }}">{{ v }}</strong></div>
+  {% endfor %}
+</div>
+{% endblock %}
