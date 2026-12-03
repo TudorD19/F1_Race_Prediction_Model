@@ -191,3 +191,18 @@ def all_test_points(races):
             points.append({"location": location, "driver": r["name_acronym"],
                            "predicted": r["predicted_gap_pct"], "real": r["race_gap_pct"]})
     return points
+
+def load_result(year, location):
+    """The real result of a race checked in notebook 13, or None before it is run."""
+    name = f"{year}_{location.replace(' ', '_')}"
+    actual_path = predict.PRED_DIR / f"{name}_actual.csv"
+    scores_path = predict.PRED_DIR / f"{name}_scores.csv"
+    if not actual_path.exists() or not scores_path.exists():
+        return None
+    actual = pd.read_csv(actual_path)
+    scores = pd.read_csv(scores_path, index_col=0)
+    return {
+        "real_rank": dict(zip(actual["driver_number"], actual["real_rank"])),
+        "n_drivers": len(actual),
+        "scores": to_records(scores),     # rows in notebook order: Friday, Saturday, qualifying order
+    }
