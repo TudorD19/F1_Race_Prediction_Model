@@ -21,8 +21,7 @@
 
 {% if final %}
   {% set rows = final.rows %}
-  {% set side = "Grid" if final.day == "sat" else "" %}
-{% else %}
+  {% set side = "Real" if final.result else ("Grid" if final.day == "sat" else "") %}{% else %}
   {% set rows = race.rows %}
   {% set side = "Real" %}
 {% endif %}
@@ -41,7 +40,7 @@
       {% if r.source == 'quali_fallback' %}<em class="chip">from qualifying</em>{% endif %}
     </span>
     <span class="bar" title="+{{ '%.2f'|format(r.predicted_gap_pct) }}%"><span style="width: {{ [1.5, (100 * [r.predicted_gap_pct, 0]|max / worst) if worst > 0 else 0]|max }}%; background:#{{ r.team_colour }}"></span></span>
-    <span class="right num">{% if side == "Real" %}P{{ r.actual_rank }}{% elif side == "Grid" %}P{{ r.quali_pos|int }}{% endif %}</span>
+    <span class="right num">{% if side == "Real" and final %}{% set rr = final.result.real_rank.get(r.driver_number) %}{{ "P%d"|format(rr) if rr else "–" }}{% elif side == "Real" %}P{{ r.actual_rank }}{% elif side == "Grid" %}P{{ r.quali_pos|int }}{% endif %}</span>
   </div>
   {% endfor %}
 </div>
@@ -52,7 +51,17 @@
 </div>
 {% endif %}
 
-{% if final %}
+{% if final and final.result %}
+  {% set me = final.result.scores[1 if final.day == "sat" else 0] %}{% set q = final.result.scores[2] %}{% set n = final.result.n_drivers %}
+  {% set stats = [
+    ("Spearman ρ, this prediction", "%.3f"|format(me.spearman_rho)),
+    ("Spearman ρ, qualifying order", "%.3f"|format(q.spearman_rho)),
+    ("Mean absolute error of the race gap", "%.2f%%"|format(me.mae_pct)),
+    ("Drivers within two positions", "%d of %d"|format(me.within_2, n)),
+    ("Model", "Second practice and grid position" if final.day == "sat" else "Second practice only"),
+    ("Compared on", "%d drivers with a prediction on both days and a real race pace"|format(n)),
+  ] %}
+{% elif final %}
   {% set k = (rows or [])|selectattr('source', 'equalto', 'quali_fallback')|list|length %}
   {% set stats = [
     ("Model", "Second practice and grid position" if final.day == "sat" else "Second practice only"),
