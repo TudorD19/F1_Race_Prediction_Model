@@ -49,7 +49,8 @@ def predict():
         day = request.args.get("day", "sat" if saturday else "fri")
         final = {"day": day, "friday": friday, "saturday": saturday,
                  "rows": saturday if day == "sat" else friday,
-                 "model": model_io.load_model("after_quali" if day == "sat" else "after_fp2")}
+                 "model": model_io.load_model("after_quali" if day == "sat" else "after_fp2"),
+                 "result": site_data.load_result(YEAR, FINAL_GP),}
     return render_template("predict.html", choices=choices, location=location, final_gp=FINAL_GP,
                            final=final, race=race)
 
