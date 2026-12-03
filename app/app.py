@@ -44,8 +44,8 @@ def predict():
         if race is None:
             location = FINAL_GP      # unknown race name in the URL: show the final GP instead
     if location == FINAL_GP:
-        friday = site_data.load_prediction(2026, FINAL_GP,  "after_fp2")
-        saturday = site_data.load_prediction(2026, FINAL_GP, "after_quali")
+        friday = site_data.load_prediction(YEAR, FINAL_GP,  "after_fp2")
+        saturday = site_data.load_prediction(YEAR, FINAL_GP, "after_quali")
         day = request.args.get("day", "sat" if saturday else "fri")
         final = {"day": day, "friday": friday, "saturday": saturday,
                  "rows": saturday if day == "sat" else friday,
