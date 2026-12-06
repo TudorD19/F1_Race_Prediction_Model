@@ -203,6 +203,6 @@ def load_result(year, location):
     scores = pd.read_csv(scores_path, index_col=0)
     return {
         "real_rank": dict(zip(actual["driver_number"], actual["real_rank"])),
-        "n_drivers": len(actual),
+        "n_drivers": int(scores["n_drivers"].iloc[0]),
         "scores": to_records(scores),     # rows in notebook order: Friday, Saturday, qualifying order
     }
