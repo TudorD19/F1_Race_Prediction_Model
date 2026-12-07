@@ -1,6 +1,8 @@
 data/*
 !data/predictions/
-
+!data/processed/
+data/processed/*
+!data/processed/dataset_2023_2026.csv
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
